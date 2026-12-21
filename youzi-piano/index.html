@@ -50,7 +50,7 @@ button{font:inherit;color:inherit;background:none;border:0;min-height:44px;curso
 #top{display:flex;align-items:center;gap:8px;padding:6px 12px}
 #top h2{font-size:22px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #top button{padding:0 12px;font-weight:700;border-radius:99px}
-#stage{background:var(--pith);position:relative;display:grid;grid-template-rows:auto minmax(0,1fr)}
+#stage{background:var(--pith);position:relative;display:grid;grid-template-rows:auto auto minmax(0,1fr)}#tip{grid-row:1}#pos{grid-row:2;margin:6px auto 0;padding:2px 14px;border-radius:99px;background:var(--peel);font-size:14px;font-weight:700;text-align:center;max-width:calc(100% - 24px)}#pos:empty{display:none}#staff{grid-row:3}
 #bar{height:6px;background:var(--flesh);width:0;position:absolute;top:0;left:0;transition:width .2s}
 #tip{padding:16px 16px 0;text-align:center;min-height:68px;font-weight:500}
 #staff{width:100%;height:100%;display:block;color:var(--ink)}
@@ -77,7 +77,7 @@ button{font:inherit;color:inherit;background:none;border:0;min-height:44px;curso
 </style>
 <section id="play" hidden>
 <div id="top"><button id="back">返回</button><h2 id="name"></h2><button id="chip">连接钢琴</button><button id="nx">下一课</button></div>
-<div id="stage"><div id="bar"></div><p id="tip" aria-live="polite"></p><svg id="staff" role="img" aria-label="五线谱"></svg></div>
+<div id="stage"><div id="bar"></div><p id="tip" aria-live="polite"></p><p id="pos"></p><svg id="staff" role="img" aria-label="五线谱"></svg></div>
 <div id="ctl"></div>
 <div id="kb"><div id="keys"></div></div>
 <div id="end" role="dialog" aria-label="成绩" hidden><svg viewBox="0 0 210 80" id="stars" role="img"></svg><h2 id="verdict"></h2><p id="acc"></p><p id="miss"></p><div class="row"><button class="main" id="next"></button><button class="ghost" id="skip"></button><button class="ghost" id="retry">再弹一次</button><button class="ghost" id="home2">回首页</button></div><button id="stop">先停一下</button></div>
@@ -263,10 +263,10 @@ function home(){
 const X0=96,PX=50;let S=null,raf=0,hint=true,speed=1,mode='wait';
 const freeSong={id:'free',name:'自由弹奏',bpm:80,tip:'随便弹。你按的音会出现在五线谱上。',free:true};let oct=0;
 function open(song){audio();$('home').hidden=true;$('play').hidden=false;$('end').hidden=true;scrollTo(0,0);
- if(song!=S?.song)song.lh=0;left(song);S={song};$('bar').style.width=0;reset();$('name').textContent=song.name;stopAuto();$('nx').hidden=!!song.free||!after();$('nx').textContent=SONGS.includes(after())?'下一首':'下一课';controls();keyboard();draw();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);awake();autoMic();const bit=song.id=='l6'?1:song.id=='l13'?2:song.id=='l12'?4:0;if(!song.free&&!store.hand){store.hand=1;save();guide(0,GUIDE)}else if(bit&&!(store.x&bit)){store.x|=bit;save();guide(0,setFor(song))}else intro()}
+ if(song!=S?.song)song.lh=0;left(song);S={song};$('bar').style.width=0;reset();$('name').textContent=song.name;stopAuto();$('nx').hidden=!!song.free||!after();$('nx').textContent=SONGS.includes(after())?'下一首':'下一课';controls();keyboard();draw();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);awake();autoMic();const bit=song.id=='l6'?1:song.id=='l13'?2:song.id=='l12'?4:0;if(!song.free&&!store.hand){store.hand=1;save();guide(0,GUIDE)}else if(!song.free&&!(store.x&8)){store.x|=8;save();guide(0,POS)}else if(bit&&!(store.x&bit)){store.x|=bit;save();guide(0,setFor(song))}else intro()}
 function close(){hush();stopAuto();cancelAnimationFrame(raf);Object.keys(live).forEach(off);S=null;awake();mode='wait';stage=-1;$('play').hidden=true;$('home').hidden=false;home()}
 function reset(){const s=S.song;DI=s.flat?DF:DS;AC=s.flat?'♭':'♯';Object.keys(live).forEach(off);
- const rests=[],notes=[...parse(s.r,'r',rests),...parse(s.l,'l',rests)].sort((a,b)=>a.t-b.t||a.m-b.m),ev=[];fingering(notes,'r');fingering(notes,'l');FR[s.id]?.split(' ').forEach((f,i)=>{notes[i].f=+f;notes[i].p=(notes[i].h=='r'?1:-1)*step(notes[i].m)-f});moves(notes);
+ const rests=[],notes=[...parse(s.r,'r',rests),...parse(s.l,'l',rests)].sort((a,b)=>a.t-b.t||a.m-b.m),ev=[];fingering(notes,'r');fingering(notes,'l');FR[s.id]?.split(' ').forEach((f,i)=>{notes[i].f=+f;notes[i].p=(notes[i].h=='r'?1:-1)*step(notes[i].m)-f});moves(notes);where(notes);
  for(const n of notes){let e=ev.at(-1);if(!e||e.t!=n.t)ev.push(e={t:n.t,notes:[],err:false});e.notes.push(n)}
  Object.assign(S,{notes,ev,rests,i:0,pos:0,run:false,demo:false,extra:0,miss:{},bar:s.bar||4,end:Math.max(0,...notes.map(n=>n.t+n.d)),last:0,beat:null,done:false});
  $('tip').textContent=mode=='tempo'&&!s.free?'先听一小节预备拍，再跟着弹。':s.tip||'先弹亮起的键，弹对了谱子才往前走。'}
@@ -384,7 +384,7 @@ async function say(keys,done){hush();if(store.nv)return;audio();if(!ac)return;co
  for(const k of keys){const b=await clip(k);if(vo!==me)return;if(!b||document.hidden)continue;
   await new Promise(res=>{const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=1.25;s.buffer=b;s.connect(g).connect(ac.destination);me.stop=()=>{try{s.stop()}catch{}res()};s.onended=res;setTimeout(res,b.duration*1000+1500);s.start()});if(vo!==me)return}
  vo=null;voEnd=performance.now();done?.()}
-const intro=()=>{if(S&&!S.song.free&&mode=='wait'&&S.i==0&&!S.done&&!S.demo)say([S.song.id[0]=='l'?S.song.id:'song'])};
+const intro=()=>{if(S&&!S.song.free&&mode=='wait'&&S.i==0&&!S.done&&!S.demo)say([S.song.id[0]=='l'?S.song.id:'song',...(S.moved?['pos']:[])])};
 // —— 伴奏 —— 每小节一个和弦，“-”表示半小节换一次。和声与织体均为自编
 const CH={l1:'C F Am C',l2:'C C C G C-G C',l3:'C C C-G C C G-C C-G C',l4:'C C C-G C C C',l5:'C C C-G C C G-C',l6:'C F C G C F-C C C',l7:'G D G G G D-G',l8:'C C G G-C',l9:'C G C G C G C C',l10:'C G C G-C',l11:'C F-G C-G C',l12:'C G Dm C F-C G-C',l13:'C F G C',l14:'G D G D-G',l15:'Am E-Am Am E-Am',l16:'C C F-C C',l17:'C G F G-C',l18:'C-G C C-G C',l19:'C C C C',l20:'C F G C',l21:'C G Am F C',l22:'C F G C',l23:'C C C C',l24:'C F G C C F G C',
 s1:'C C G C C C G C',s2:'C F-C F-C G-C C-G C-G C-G C-G C F-C F-C G-C',s3:'C G C C-G C G C G-C',s4:'C C C C C C C C',s5:'C C C C F C G G C C C C F C G C',s6:'Am C Am C C F-C C C',s7:'G G C G Am G D D',s8:'C G C G C G C G-C',l25:'C C C C C F-C C C',l26:'C G-C C F-C C G C C',l27:'C C C G C C G C',l28:'C C C G C C F G C',l29:'C Dm C-G C C F-C G C',l30:'C G C G C F C C',l31:'G G G G G C-G G-D G',l32:'C C C C C-G C G-C C',l33:'F F Bb-F C F Bb-F C F',l34:'Dm Gm-Dm F-C Dm Dm Gm-Dm C Dm',l35:'D D G-D D A-D D G-A D',l36:'C G C G C G C C',l37:'C Dm Em Dm C Dm G C',l38:'C C F G C F-G C',l39:'C Dm Em Dm C Dm C',l40:'C G C F C G C',l41:'C C G G C F G C',l42:'C C G G C F G C',l43:'Am-G F-Em Dm-C Dm-E Am-G F-C Dm-E Am',l44:'C F G C C F G C',l45:'C C Dm Dm C C',l46:'C C F-C G C C C-G C',l47:'Am Am Dm Am Dm Am E Am',l48:'C F C G C C F-G C C G C G C F C-G C',s9:'C-G C C G C',s10:'C G C C C G C C G G C C C G C C',s11:'C C G C G G C C C C G C',s12:'C C G C C C G C',s13:'C C F-C G C C G G-C',s14:'C C C G G C G C',s15:'G C-G G-D G G G G C-G G-D G',s16:'C C-G C C-G C F G C',s17:'C C C C C C G C',s18:'C C G G C C F C-G C',s19:'C C C C C C C G C C C F C C C-G C',s20:'C C C G C C G C F C-F F-G F C C G C',s21:'C C C C G G C C F F C C F F C C G G C C C G C',s22:'C C C C C Am C C',s23:'G G G C G G G-D D D G G C G G G-D G',s24:'C C G C F C G F-G C C G C F C G F-G C',s25:'C C C F C G G G C F C G C F C G C',s26:'C C G-C G-C C C G-C G-C G C C G C C F-C G-C',s27:'C C F G G C F G C',s28:'Am Am Am F Am Am-Em Am F Am Am-Em Am Am F Em',s29:'C F-C C G C F-C G C F G-C F-C G C F-C G C',s30:'Am Am C G Em Am Am E E Am C G Em Am E Am',s31:'Am Am Am-F Am Am Am Am-F Am',s32:'C G C C-G C G C C-G',s33:'C-G Am-Em F-C F-G C-G Am-Em F-C F-G C',s34:'Am Am Am E Am Am Am E Am'};
@@ -467,6 +467,19 @@ const K9=(x0)=>keysTop(0,0,9,44,230,['C','D','E','F','G','A','B','C','D'])+bk(44
 const JUMP=[
 {t:'近的跳：手不动，跳手指',k:'j0',p:()=>K9()+handTop([0,1,2,3,4].map(a9),86,34,[1,3,5]),l:['C、E、G 中间各隔着一个键。','用 1、3、5 指弹，2 指和 4 指留在原地，手不用动。','谱上的音隔一格（线到线、间到间），手指就隔一根。']},
 {t:'远的跳：整只手搬家',k:'j1',p:()=>K9()+`<g opacity=".3">${handTop([0,1,2,3,4].map(a9),86,34)}</g>`+handTop([4,5,6,7,8].map(a9),86,34,[1])+arrow('M30 70H168',176,70,0),l:['五根手指够不着了，就整只手搬到新位置。','趁着前面的长音，眼睛先找到新位置，手再整个移过去。','这一课的新位置：大拇指放在 G 上，五根手指管 G 到高音 D。']}];
+const nm=st=>'CDEFGAB'[((st%7)+7)%7]+Math.floor(st/7),lo=n=>n.h=='r'?n.p+1:-(n.p+5);
+function where(notes){const P=$('pos');S.moved=0;if(!P)return;if(S.song.free){P.textContent='';return}const o=[];
+ for(const h of['r','l']){const n=notes.find(n=>n.h==h);if(!n||n.p==null)continue;const L=lo(n);if(L!=(h=='r'?28:21))S.moved=1;o.push(`${h=='r'?'右手':'左手'} ${nm(L)[0]} 位置，${h=='r'?'大拇指':'小指'}放 ${nm(L)}`)}
+ P.textContent=o.length?'开始前，手放这里：'+o.join('；'):''}
+const KB=(y,n=9)=>keysTop(0,y,n,44,230-y,[...'CDEFGABCD'].slice(0,n))+[1,2,4,5,6,8].filter(i=>i<n).map(i=>`<rect x="${i*44-13}" y="${y}" width="26" height="${(230-y)*.42}" rx="3" fill="${ED}"/>`).join('');
+const BR=(a,b,y,c,t)=>`<rect x="${a*44+3}" y="${y}" width="${(b-a+1)*44-6}" height="24" rx="12" fill="${c}"/><text x="${(a+b+1)*22}" y="${y+17}" style="font-size:14px;fill:${c==ED?'#fffbe6':'#2b0703'}">${t}</text>`;
+const dot=(k,i)=>`<circle cx="${a9(k)}" cy="150" r="14" fill="#f4614f"/><text x="${a9(k)}" y="155" style="font-size:14px;fill:#2b0703">${i}</text>`;
+const POS=[
+{t:'看大拇指，就知道手在哪',k:'p0',p:()=>KB(56)+BR(0,4,16,ED,'C 位置：大拇指在 C')+handTop([0,1,2,3,4].map(a9),112,30,[1]),l:['右手大拇指放在哪个白键，就叫哪个位置。','其余四根手指往右排，一个白键放一根。','大拇指放 C 就是 C 位置，五根手指管 C、D、E、F、G。']},
+{t:'最常用的两个位置',k:'p1',p:()=>KB(124)+BR(0,4,66,ED,'C 位置')+BR(4,8,94,'#f4614f','G 位置'),l:['C 位置：大拇指放 C，管 C D E F G。','G 位置：大拇指放 G，管 G A B C D。','两个位置在 G 上交接：C 位置小指按的 G，就是 G 位置大拇指的地方。']},
+{t:'弹之前，先看最低和最高的音',k:'p2',p:()=>KB(100)+[4,6,8,7,5].map((k,i)=>dot(k,i+1)).join('')+BR(4,8,68,'#f4614f','最低 G，最高 D'),l:['先把接下来一句扫一遍，找出最低和最高的音。','在 5 个白键以内：大拇指放最低的音，这一句手不用动。比如图里这句，用 G 位置。','超过 5 个键：把这句拆成几段，每段一个位置，中间搬一次。','谱上有小数字时，照着数字放手最准。']},
+{t:'什么时候搬，怎么搬',k:'p3',p:()=>KB(56)+`<g opacity=".3">${handTop([0,1,2,3,4].map(a9),112,30)}</g>`+handTop([4,5,6,7,8].map(a9),112,30,[1])+arrow('M30 40H180',188,40,0)+`<text x="104" y="24" style="font-size:14px">趁长音提前搬</text>`,l:['一个挨一个往上走：大拇指从手掌下面钻过去（第 6 课）。','一个挨一个往下走：手指从大拇指上面跨过来。','跳得远：趁长音或休止符，整只手提前搬过去（第 12 课）。','只多出 1 个键：手张开一点就够，不用搬。','两条小规矩：能少搬就少搬；大拇指尽量别按黑键。']},
+{t:'左手正好反过来',k:'p4',p:()=>KB(56)+BR(0,4,16,ED,'左手 C 位置：小指在 C')+handTop([4,3,2,1,0].map(a9),112,30,[5]),l:['左手像照镜子：小指放最低的音，大拇指在最右边。','左手 C 位置：小指放 C，大拇指放 G。','左手和弦也一样：小指、中指、大拇指，就是 5、3、1 指。']}];
 GUIDE.forEach((g,i)=>g.k='g'+i);CROSS.forEach((g,i)=>g.k='c'+i);LEFT[0].k='left0';
 let gt=0;function turn(n){const b=$('gx'),last=gi==GS.length-1;if(last&&!S)return;b.textContent=(last?'开始弹':'下一步')+'（'+n+'）';gt=setTimeout(()=>{if(!$('guide').open)return;n>1?turn(n-1):b.onclick()},1000)}
 function hold(){clearTimeout(gt);const b=$('gx');b.textContent=b.textContent.replace(/（.*/,'')}
@@ -474,8 +487,8 @@ let gi=0,GS=GUIDE;const setFor=x=>x?.id=='l6'?CROSS:x?.id=='l13'?LEFT:x?.id=='l1
 function guide(i=0,set){GS=set||GS;gi=i;const g=GS[i],d=$('guide');$('gp').innerHTML=g.p();$('gp').setAttribute('aria-label',g.t);$('gt').textContent=g.t;$('gl').innerHTML=g.l.map(x=>`<li>${x}</li>`).join('');$('gn').textContent=`第 ${i+1} 步，共 ${GS.length} 步`;$('gb').hidden=!i;$('gx').textContent=i<GS.length-1?'下一步':S?'开始弹':'知道了';
  if(S?.run){S.run=false;controls()}stopAuto();if(!d.open)d.showModal();d.scrollTop=0;clearTimeout(gt);$('gv').textContent=store.nv?'开声音':'静音';say([g.k],()=>{if($('guide').open)turn(3)})}
 $('gp').onclick=$('gl').onclick=hold;$('gv').onclick=()=>{store.nv=store.nv?0:1;save();if(store.nv){hush();hold();$('gv').textContent='开声音'}else guide(gi);if(S)controls()};
-$('gx').onclick=()=>gi<GS.length-1?guide(gi+1):$('guide').close();$('gb').onclick=()=>guide(gi-1);$('hbtn').onclick=()=>guide(0,[...GUIDE,...JUMP,...CROSS,...LEFT]);
-$('guide').addEventListener('close',()=>{clearTimeout(gt);hush();if(GS==GUIDE)intro();if(S&&!S.run&&!S.done&&!S.demo&&!S.song.free)arm()});
+$('gx').onclick=()=>gi<GS.length-1?guide(gi+1):$('guide').close();$('gb').onclick=()=>guide(gi-1);$('hbtn').onclick=()=>guide(0,[...GUIDE,...POS,...JUMP,...CROSS,...LEFT]);
+$('guide').addEventListener('close',()=>{clearTimeout(gt);hush();if(GS==GUIDE||GS==POS)intro();if(S&&!S.run&&!S.done&&!S.demo&&!S.song.free)arm()});
 // 开课时把手画在琴键上，弹对第一个音就收起来
 function hover(){const K=$('keys');$('hov')?.remove();if(!S||S.song.free||!fing||S.demo||S.done||mode=='tempo'&&S.pos>-.6&&S.beat!==null)return;
  const W=K.clientWidth,H=K.clientHeight,ws=[];for(let k=S.lo;k<=S.hi;k++)if(!SH[k%12])ws.push(k);const s=W/ws.length,s0=step(ws[0]);let o='';
@@ -483,7 +496,7 @@ function hover(){const K=$('keys');$('hov')?.remove();if(!S||S.song.free||!fing|
  if(S.i>0){const n=mode=='wait'&&S.ev[S.i]?.notes.find(n=>n.mv&&!n.s),T=$('tip');
   if(n){const a=n.pv,up=step(n.m)>step(a.m)?'右':'左';
    if(n.mv=='under')hand(n.h,a.p,[1],X(step(n.m)));else if(n.mv=='over')hand(n.h,n.p,[n.f],X(step(a.m)));else hand(n.h,n.p,[n.f]);
-   if(S.cue!=S.i){S.cue=S.i;if(!(S.said||={})[n.mv]){S.said[n.mv]=1;say([n.mv])}T.textContent=n.mv=='under'?`拇指从手掌下面钻过去，弹 ${full(n.m)}。`:n.mv=='over'?`拇指先别动，${n.f} 指从上面跨过去弹 ${full(n.m)}。`:`整只手往${up}移，用 ${n.f} 指弹 ${full(n.m)}。`}}
+   if(S.cue!=S.i){S.cue=S.i;if(!(S.said||={})[n.mv]){S.said[n.mv]=1;say([n.mv])}T.textContent=n.mv=='under'?`拇指从手掌下面钻过去，弹 ${full(n.m)}。`:n.mv=='over'?`拇指先别动，${n.f} 指从上面跨过去弹 ${full(n.m)}。`:`整只手搬到 ${nm(lo(n))[0]} 位置：${n.h=='r'?'大拇指':'小指'}放 ${nm(lo(n))}，再用 ${n.f} 指弹 ${full(n.m)}。`}}
   else{const c=S.song.cues?.[S.i];if(mode=='wait'&&S.cue!=null&&S.cue!=S.i||c&&S.cue!=S.i){S.cue=c?S.i:null;T.textContent=c||S.song.tip||''}}}
  else for(const h of['l','r']){const n=S.notes.find(n=>n.h==h);if(!n||n.t>=S.bar)continue;hand(h,n.p,S.ev[0].notes.filter(n=>n.h==h).map(n=>n.f))}
  if(o)K.insertAdjacentHTML('beforeend',`<svg id="hov" viewBox="0 0 ${W} ${H}" aria-hidden="true">${o}</svg>`)}
