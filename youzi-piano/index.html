@@ -379,10 +379,13 @@ function place(p){roll?.setAttribute('transform',`translate(${(X0-p*PX).toFixed(
 // —— 语音讲解 ——（voice 文件夹里是预录的讲解）
 let vo=null,voEnd=0;const VB={};
 const clip=k=>VB[k]??=fetch('voice/'+k+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((y,n)=>ac.decodeAudioData(b,y,n))).catch(()=>{delete VB[k];return null});
+// 讲解正在出声，还是在句子的停顿里
+let vLoud=0;const VBUF=new Float32Array(1024);
+function pausing(){if(!vo?.an)return false;vo.an.getFloatTimeDomainData(VBUF);let e=0;for(const v of VBUF)e+=v*v;if(e/1024>1e-4)vLoud=performance.now();return performance.now()-vLoud>230}
 function hush(){const v=vo;vo=null;if(v){voEnd=performance.now();v.stop?.()}}
 async function say(keys,done){hush();if(store.nv)return;audio();if(!ac)return;const me=vo={};
  for(const k of keys){const b=await clip(k);if(vo!==me)return;if(!b||document.hidden)continue;
-  await new Promise(res=>{const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=1.25;s.buffer=b;s.connect(g).connect(ac.destination);me.stop=()=>{try{s.stop()}catch{}res()};s.onended=res;setTimeout(res,b.duration*1000+1500);s.start()});if(vo!==me)return}
+  await new Promise(res=>{const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=1.25;s.buffer=b;const an=me.an=ac.createAnalyser();an.fftSize=1024;s.connect(g).connect(ac.destination);g.connect(an);me.stop=()=>{try{s.stop()}catch{}res()};s.onended=res;setTimeout(res,b.duration*1000+1500);s.start()});if(vo!==me)return}
  vo=null;voEnd=performance.now();done?.()}
 const intro=()=>{if(S&&!S.song.free&&mode=='wait'&&S.i==0&&!S.done&&!S.demo)say([/^[lm]\d/.test(S.song.id)?S.song.id:'song',...(S.moved?['pos']:[])])};
 // —— 伴奏 —— 每小节一个和弦，“-”表示半小节换一次。和声与织体均为自编
@@ -616,8 +619,8 @@ function listen(){const M=mic,now=performance.now();if(!M)return;
  const fc=mode=='tempo'&&S?.run&&!store.nb?1250:2600;if(M.fc!=fc){M.fc=fc;M.lp.forEach(f=>f.frequency.value=fc)}
  if(vo||now-voEnd<250){M.on=null;const p=db>ear.gate?nsdf(M.b,4096-N-ML,ac.sampleRate):null;let m=-1;if(p&&p.c>.93){const v=p.m-ear.tune,r=Math.round(v);if(Math.abs(v-r)<.3)m=r}
   M.run=m>=0&&m==M.run.m?{m,n:M.run.n+1}:{m,n:m<0?0:1};
-  const w=wanted(0);M.ch=w.length>1&&db>ear.gate+6&&w.every(n=>part(A,n,1)>M.top-28)?(M.ch||0)+1:0;if(M.ch>(vo?11:5)){hush();voEnd=0;M.ch=0;M.on=null;M.lastOn=now;w.forEach(n=>{M.last={m:n,t:now};hear(n,0)});return}
-  if(!vo||M.run.n<13||!w.includes(m))return;
+  const w=wanted(0),gap=pausing();M.ch=w.length>1&&db>ear.gate+6&&w.every(n=>part(A,n,1)>M.top-28)?(M.ch||0)+1:0;if(M.ch>(vo?(gap?8:11):5)){hush();voEnd=0;M.ch=0;M.on=null;M.lastOn=now;w.forEach(n=>{M.last={m:n,t:now};hear(n,0)});return}
+  if(M.run.n<(vo?(gap?8:42):7)||!w.includes(m))return;
   hush();voEnd=0;M.lastOn=now;M.last={m:-1,t:0};M.on={t:now-110,ref:new Float32Array(4096).fill(-120),lo:-90,f:0,d:20}}
  // 起音：最近 100ms 内音量抬升；余音很响时抬升小，所以再看频谱新增能量
  const old=hs.find(h=>now-h.t<=75)||hs[0],ref=hs.find(h=>now-h.t<=130)||hs[0];
